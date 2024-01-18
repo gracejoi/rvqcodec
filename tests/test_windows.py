@@ -20,10 +20,10 @@ def test_hann_rejects_bad_length() -> None:
     raise AssertionError("expected ValueError")
 
 
-def test_cola_gain_is_flat_for_half_overlap() -> None:
+def test_cola_gain_is_flat_at_quarter_hop() -> None:
     w = hann(512)
-    gain = cola_gain(w, 256)
-    # away from the edges the overlap-add gain of a Hann window is constant
-    interior = gain[64:-64]
+    # a squared Hann window tiles to a constant at 75% overlap (hop = n_fft / 4)
+    gain = cola_gain(w, 128)
+    interior = gain[128:-128]
     assert np.allclose(interior, interior[0], atol=1e-9)
-    assert cola_check(w, 256)
+    assert cola_check(w, 128)
