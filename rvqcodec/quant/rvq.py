@@ -33,6 +33,25 @@ class ResidualVectorQuantizer:
     def dim(self) -> int:
         return self.stages[0].dim
 
+    @classmethod
+    def fit(
+        cls,
+        x: npt.NDArray[np.floating],
+        n_quantizers: int,
+        codebook_size: int,
+        n_iter: int = 50,
+        seed: int = 0,
+    ) -> ResidualVectorQuantizer:
+        """Greedily fit each stage on the residual left by the previous ones."""
+        residual = np.asarray(x, dtype=np.float64).copy()
+        stages: list[VectorQuantizer] = []
+        for i in range(n_quantizers):
+            stage = VectorQuantizer.fit(residual, codebook_size, n_iter, seed + i)
+            _, quantized = stage.quantize(residual)
+            residual = residual - quantized
+            stages.append(stage)
+        return cls(stages=stages)
+
     def encode(self, x: npt.NDArray[np.floating]) -> Codes:
         """Encode ``x`` (shape ``(n, dim)``) into codes of shape ``(n_q, n)``."""
         residual = np.asarray(x, dtype=np.float64).copy()
@@ -57,3 +76,8 @@ class ResidualVectorQuantizer:
         for i in range(n_levels):
             out += self.stages[i].decode(codes[i])
         return out
+
+    def quantize(self, x: npt.NDArray[np.floating]) -> tuple[Codes, Array]:
+        """Return the codes and the full-depth reconstruction of ``x``."""
+        codes = self.encode(x)
+        return codes, self.decode(codes)
