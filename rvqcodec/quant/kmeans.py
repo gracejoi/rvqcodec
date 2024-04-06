@@ -19,9 +19,14 @@ def _kmeans_pp_init(x: Array, k: int, rng: np.random.Generator) -> Array:
     centers[0] = x[rng.integers(n)]
     closest = np.sum((x - centers[0]) ** 2, axis=1)
     for i in range(1, k):
-        probs = closest / closest.sum()
-        idx = int(rng.choice(n, p=probs))
-        centers[i] = x[idx]
+        total = closest.sum()
+        if total <= 0.0 or not np.isfinite(total):
+            # every remaining point coincides with a chosen centre; the
+            # distance-weighted sampling is undefined, so fall back to uniform.
+            centers[i] = x[rng.integers(n)]
+        else:
+            idx = int(rng.choice(n, p=closest / total))
+            centers[i] = x[idx]
         dist = np.sum((x - centers[i]) ** 2, axis=1)
         closest = np.minimum(closest, dist)
     return centers
