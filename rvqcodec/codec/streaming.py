@@ -12,10 +12,12 @@ import numpy as np
 import numpy.typing as npt
 
 from ..dsp.windows import hann
-from .features import frames_to_vectors
+from .features import frames_to_vectors, vectors_to_frames
 from .model import Codec
 
 Codes = npt.NDArray[np.int64]
+Signal = npt.NDArray[np.float64]
+_EPS = 1e-12
 
 
 class StreamingEncoder:
@@ -60,3 +62,60 @@ class StreamingEncoder:
         self._buf = np.zeros(0, dtype=np.float64)
         self._emitted += 1
         return self._encode_frame(frame)
+
+
+class StreamingDecoder:
+    """Turn a stream of RVQ code columns back into audio blocks.
+
+    Each pushed frame emits exactly ``hop`` finalized samples via a rolling
+    weighted overlap-add; :meth:`flush` releases the final ``n_fft - hop``
+    tail samples once no more frames will overlap them.
+    """
+
+    def __init__(self, codec: Codec) -> None:
+        self._codec = codec
+        self._n_fft = codec.config.n_fft
+        self._hop = codec.config.hop_length
+        self._window = hann(self._n_fft)
+        self._sq = self._window * self._window
+        self._acc = np.zeros(self._n_fft, dtype=np.float64)
+        self._norm = np.zeros(self._n_fft, dtype=np.float64)
+        self._active = False
+
+    def _decode_frame(self, column: npt.NDArray[np.integer]) -> Signal:
+        column = np.asarray(column, dtype=np.int64).reshape(-1, 1)
+        vectors = self._codec.rvq.decode(column)
+        vectors = vectors * self._codec.feature_scale + self._codec.feature_mean
+        spec = vectors_to_frames(vectors)
+        return np.fft.irfft(spec[0], n=self._n_fft)
+
+    def _add_frame(self, column: npt.NDArray[np.integer]) -> Signal:
+        frame = self._decode_frame(column)
+        self._acc += frame * self._window
+        self._norm += self._sq
+        self._active = True
+        norm = np.where(self._norm[: self._hop] < _EPS, 1.0, self._norm[: self._hop])
+        out = self._acc[: self._hop] / norm
+        self._acc = np.concatenate([self._acc[self._hop :], np.zeros(self._hop)])
+        self._norm = np.concatenate([self._norm[self._hop :], np.zeros(self._hop)])
+        return out
+
+    def push(self, codes: npt.NDArray[np.integer]) -> Signal:
+        """Decode a batch of code columns, returning the audio they finalize."""
+        codes = np.asarray(codes, dtype=np.int64)
+        blocks = [self._add_frame(codes[:, i]) for i in range(codes.shape[1])]
+        if blocks:
+            return np.concatenate(blocks)
+        return np.zeros(0, dtype=np.float64)
+
+    def flush(self) -> Signal:
+        """Release the remaining tail samples."""
+        if not self._active:
+            return np.zeros(0, dtype=np.float64)
+        keep = self._n_fft - self._hop
+        norm = np.where(self._norm[:keep] < _EPS, 1.0, self._norm[:keep])
+        out = self._acc[:keep] / norm
+        self._acc = np.zeros(self._n_fft, dtype=np.float64)
+        self._norm = np.zeros(self._n_fft, dtype=np.float64)
+        self._active = False
+        return out
