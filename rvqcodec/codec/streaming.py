@@ -1,9 +1,13 @@
 """Chunk-by-chunk streaming wrappers around a fitted :class:`Codec`.
 
-The streaming path is written to be bit-exact with the batch path: the encoder
+The streaming path is numerically equivalent to the batch path: the encoder
 lays frames on the same grid the batch STFT uses, and the decoder does a rolling
 weighted overlap-add whose per-sample normalisation matches the batch ISTFT.
-This lets an audio LM consume/produce codes incrementally without drift.
+Reconstructions agree to machine precision. (Individual code indices can differ
+on the rare frame where two codebook entries are equidistant and the batched vs
+single-frame matmul round differently -- but RVQ self-corrects, so the decoded
+audio is identical.) This lets an audio LM consume/produce codes incrementally
+without drift.
 """
 
 from __future__ import annotations
