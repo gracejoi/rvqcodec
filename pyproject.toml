@@ -19,6 +19,9 @@ torch = ["torch>=2.0"]
 [project.urls]
 Homepage = "https://github.com/gracejoi/rvqcodec"
 
+[project.scripts]
+rvqcodec = "rvqcodec.cli:main"
+
 [tool.setuptools.packages.find]
 include = ["rvqcodec*"]
 
