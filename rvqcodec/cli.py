@@ -17,10 +17,10 @@ import os
 import numpy as np
 
 from ._version import __version__
-from .bitstream.container import load_codes
+from .bitstream.container import load_codes, save_codes
 from .codec.config import CodecConfig
 from .codec.model import Codec
-from .io.wav import read_wav
+from .io.wav import read_wav, write_wav
 
 
 def _load_mono(path: str) -> tuple[np.ndarray, int]:
@@ -68,6 +68,24 @@ def _cmd_train(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_encode(args: argparse.Namespace) -> int:
+    codec = Codec.load(args.codec)
+    signal, _ = _load_mono(args.input)
+    codes = codec.encode(signal)
+    save_codes(args.output, codes, codec.config, signal_length=signal.shape[0])
+    print(f"encoded {args.input} -> {args.output} ({codes.shape[1]} frames)")
+    return 0
+
+
+def _cmd_decode(args: argparse.Namespace) -> int:
+    codec = Codec.load(args.codec)
+    payload = load_codes(args.input)
+    wave = codec.decode(payload.codes, n_quantizers=args.n_quantizers, length=payload.signal_length)
+    write_wav(args.output, wave.astype(np.float32), payload.config.sample_rate)
+    print(f"decoded {args.input} -> {args.output}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="rvqcodec", description="RVQ audio codec")
     parser.add_argument("--version", action="version", version=f"rvqcodec {__version__}")
@@ -89,6 +107,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_train.add_argument("--iters", type=int, default=50)
     p_train.add_argument("--seed", type=int, default=0)
     p_train.set_defaults(func=_cmd_train)
+
+    p_encode = sub.add_parser("encode", help="encode a WAV file to a .rvq stream")
+    p_encode.add_argument("--codec", required=True, help="fitted .npz codec")
+    p_encode.add_argument("--input", required=True, help="input .wav")
+    p_encode.add_argument("--output", required=True, help="output .rvq")
+    p_encode.set_defaults(func=_cmd_encode)
+
+    p_decode = sub.add_parser("decode", help="decode a .rvq stream to a WAV file")
+    p_decode.add_argument("--codec", required=True, help="fitted .npz codec")
+    p_decode.add_argument("--input", required=True, help="input .rvq")
+    p_decode.add_argument("--output", required=True, help="output .wav")
+    p_decode.add_argument(
+        "--n-quantizers",
+        type=int,
+        default=None,
+        dest="n_quantizers",
+        help="decode at a lower bitrate using only the first N quantizers",
+    )
+    p_decode.set_defaults(func=_cmd_decode)
 
     return parser
 
