@@ -36,9 +36,10 @@ def read_wav(path: str) -> tuple[Signal, int]:
         data = (data - 128.0) / 128.0
     else:
         data = data / float(2 ** (8 * width - 1))
+    signal: Signal = data
     if n_channels > 1:
-        data = data.reshape(-1, n_channels)
-    return data.astype(np.float32), rate
+        signal = data.reshape(-1, n_channels)
+    return signal.astype(np.float32), rate
 
 
 def write_wav(path: str, signal: npt.NDArray[np.floating], sample_rate: int) -> None:
