@@ -12,7 +12,9 @@ def _codes(cfg: CodecConfig, n_frames: int) -> np.ndarray:
 
 
 def test_dumps_loads_round_trip() -> None:
-    cfg = CodecConfig(sample_rate=24000, n_fft=1024, hop_length=256, n_quantizers=4, codebook_size=512)
+    cfg = CodecConfig(
+        sample_rate=24000, n_fft=1024, hop_length=256, n_quantizers=4, codebook_size=512
+    )
     codes = _codes(cfg, 37)
     payload = loads(dumps(codes, cfg, signal_length=9000))
     assert np.array_equal(payload.codes, codes)
