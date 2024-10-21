@@ -44,10 +44,14 @@ def build_torch_rvq(n_quantizers: int, codebook_size: int, dim: int) -> Any:
             dist = x.pow(2).sum(1, keepdim=True) - 2 * x @ cb.t() + cb.pow(2).sum(1)
             indices = dist.argmin(dim=1)
             quantized = cb[indices]
-            commit = (quantized.detach() - x).pow(2).mean()
+            # VQ-VAE losses: the codebook term pulls entries toward their inputs,
+            # the commitment term pulls the (upstream) inputs toward the codebook.
+            codebook_loss = (quantized - x.detach()).pow(2).mean()
+            commit_loss = (quantized.detach() - x).pow(2).mean()
+            loss = codebook_loss + 0.25 * commit_loss
             # straight-through: forward uses quantized, backward flows to x
             passthrough = x + (quantized - x).detach()
-            return passthrough, indices, commit
+            return passthrough, indices, loss
 
     class TorchResidualVQ(nn.Module):
         """Stack of learnable codebooks over successive residuals."""
@@ -62,11 +66,11 @@ def build_torch_rvq(n_quantizers: int, codebook_size: int, dim: int) -> Any:
             codes = []
             loss = x.new_zeros(())
             for stage in self.stages:
-                passthrough, indices, commit = stage(residual)
+                passthrough, indices, stage_loss = stage(residual)
                 quantized = quantized + passthrough
                 residual = residual - passthrough.detach()
                 codes.append(indices)
-                loss = loss + commit
+                loss = loss + stage_loss
             return quantized, torch.stack(codes, dim=0), loss / len(self.stages)
 
     return TorchResidualVQ(n_quantizers, codebook_size, dim)
