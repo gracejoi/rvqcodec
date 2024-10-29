@@ -37,8 +37,7 @@ def test_training_reduces_reconstruction_loss() -> None:
     start = recon_error()
     for _ in range(50):
         opt.zero_grad()
-        quantized, _, commit = model(data)
-        loss = (quantized - data).pow(2).mean() + 0.25 * commit
-        loss.backward()
+        _, _, vq_loss = model(data)
+        vq_loss.backward()
         opt.step()
     assert recon_error() < start
