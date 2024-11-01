@@ -50,6 +50,11 @@ check_untyped_defs = true
 module = ["torch", "torch.*"]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+# the torch backend builds nn.Module subclasses at runtime behind a lazy import
+module = ["rvqcodec.backends.torch_rvq"]
+ignore_errors = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
