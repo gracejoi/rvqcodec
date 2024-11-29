@@ -51,3 +51,10 @@ def test_full_cli_pipeline(tmp_path, capsys) -> None:
 def test_no_args_prints_help(capsys) -> None:
     assert main([]) == 0
     assert "usage" in capsys.readouterr().out.lower()
+
+
+def test_encode_missing_input_returns_error(tmp_path, capsys) -> None:
+    codec_path = str(tmp_path / "c.npz")
+    missing = str(tmp_path / "nope.wav")
+    assert main(["encode", "--codec", codec_path, "--input", missing, "--output", "x.rvq"]) == 1
+    assert "not found" in capsys.readouterr().out
