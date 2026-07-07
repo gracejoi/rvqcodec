@@ -31,6 +31,31 @@ class Codec:
     feature_mean: Array
     feature_scale: Array
 
+    @classmethod
+    def fit(
+        cls,
+        signals: list[npt.NDArray[np.floating]],
+        config: CodecConfig | None = None,
+        n_iter: int = 50,
+        seed: int = 0,
+    ) -> Codec:
+        """Fit a codec on a corpus of mono waveforms.
+
+        Feature statistics are estimated across the whole corpus and then the
+        residual quantizer is trained on the standardised features.
+        """
+        config = config or CodecConfig()
+        blocks = [frames_to_vectors(stft(s, config.n_fft, config.hop_length)) for s in signals]
+        features = np.concatenate(blocks, axis=0)
+        mean = features.mean(axis=0)
+        scale = features.std(axis=0)
+        scale[scale < 1e-6] = 1.0
+        whitened = (features - mean) / scale
+        rvq = ResidualVectorQuantizer.fit(
+            whitened, config.n_quantizers, config.codebook_size, n_iter=n_iter, seed=seed
+        )
+        return cls(config=config, rvq=rvq, feature_mean=mean, feature_scale=scale)
+
     def _features(self, x: npt.NDArray[np.floating]) -> Array:
         spec = stft(x, self.config.n_fft, self.config.hop_length)
         vectors = frames_to_vectors(spec)
