@@ -21,8 +21,7 @@ def _require_torch() -> Any:
         import torch
     except ImportError as exc:  # pragma: no cover - exercised only without torch
         raise ImportError(
-            "the torch backend requires PyTorch; install it with "
-            "`pip install rvqcodec[torch]`"
+            "the torch backend requires PyTorch; install it with `pip install rvqcodec[torch]`"
         ) from exc
     return torch
 
@@ -42,7 +41,7 @@ def build_torch_rvq(n_quantizers: int, codebook_size: int, dim: int) -> Any:
         def forward(self, x: Tensor) -> tuple[Tensor, Tensor, Tensor]:
             # x: (batch, dim). Distances: ||x||^2 - 2 x.c^T + ||c||^2.
             cb = self.codebook
-            dist = (x.pow(2).sum(1, keepdim=True) - 2 * x @ cb.t() + cb.pow(2).sum(1))
+            dist = x.pow(2).sum(1, keepdim=True) - 2 * x @ cb.t() + cb.pow(2).sum(1)
             indices = dist.argmin(dim=1)
             quantized = cb[indices]
             commit = (quantized.detach() - x).pow(2).mean()
