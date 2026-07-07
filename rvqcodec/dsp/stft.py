@@ -10,6 +10,7 @@ from __future__ import annotations
 import numpy as np
 import numpy.typing as npt
 
+from .framing import frame_signal
 from .windows import hann
 
 Spectrogram = npt.NDArray[np.complex128]
@@ -36,11 +37,8 @@ def stft(x: npt.NDArray[np.floating], n_fft: int, hop: int) -> Spectrogram:
     padded_len = (frames - 1) * hop + n_fft
     if padded_len > sig.shape[0]:
         sig = np.pad(sig, (0, padded_len - sig.shape[0]))
-    out = np.empty((frames, n_fft // 2 + 1), dtype=np.complex128)
-    for i in range(frames):
-        start = i * hop
-        out[i] = np.fft.rfft(sig[start : start + n_fft] * window)
-    return out
+    matrix = frame_signal(sig, n_fft, hop)
+    return np.fft.rfft(matrix * window, axis=1)
 
 
 def istft(spec: Spectrogram, hop: int, length: int | None = None) -> Signal:
