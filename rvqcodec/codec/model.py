@@ -39,3 +39,20 @@ class Codec:
     def encode(self, x: npt.NDArray[np.floating]) -> Codes:
         """Encode a mono waveform into codes of shape ``(n_quantizers, n_frames)``."""
         return self.rvq.encode(self._features(x))
+
+    def decode(
+        self,
+        codes: npt.NDArray[np.integer],
+        n_quantizers: int | None = None,
+        length: int | None = None,
+    ) -> npt.NDArray[np.float64]:
+        """Reconstruct a waveform from codes.
+
+        ``n_quantizers`` optionally decodes at a lower bitrate by using only the
+        first few RVQ levels; ``length`` trims the output to an exact number of
+        samples.
+        """
+        vectors = self.rvq.decode(codes, n_quantizers=n_quantizers)
+        vectors = vectors * self.feature_scale + self.feature_mean
+        spec = vectors_to_frames(vectors)
+        return istft(spec, self.config.hop_length, length=length)
