@@ -81,3 +81,16 @@ class Codec:
         vectors = vectors * self.feature_scale + self.feature_mean
         spec = vectors_to_frames(vectors)
         return istft(spec, self.config.hop_length, length=length)
+
+    def save(self, path: str) -> None:
+        """Persist this fitted codec to a ``.npz`` file."""
+        from .serialize import save_codec
+
+        save_codec(path, self)
+
+    @classmethod
+    def load(cls, path: str) -> Codec:
+        """Load a codec previously written with :meth:`save`."""
+        from .serialize import load_codec
+
+        return load_codec(path)
