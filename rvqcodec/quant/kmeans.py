@@ -52,11 +52,15 @@ def kmeans(
 
     centers = _kmeans_pp_init(x, k, rng)
     labels = np.zeros(x.shape[0], dtype=np.int64)
+    x_sq = np.sum(x * x, axis=1)
     prev_inertia = np.inf
     for _ in range(n_iter):
-        dists = np.sum((x[:, None, :] - centers[None, :, :]) ** 2, axis=2)
+        # squared distances via ||x||^2 - 2 x.c^T + ||c||^2, an (n, k) matrix
+        # rather than the (n, k, dim) tensor a naive broadcast would build.
+        c_sq = np.sum(centers * centers, axis=1)
+        dists = x_sq[:, None] - 2.0 * (x @ centers.T) + c_sq[None, :]
         labels = np.argmin(dists, axis=1)
-        inertia = float(dists[np.arange(x.shape[0]), labels].sum())
+        inertia = float(np.maximum(dists[np.arange(x.shape[0]), labels], 0.0).sum())
         for j in range(k):
             members = x[labels == j]
             if members.shape[0] == 0:
