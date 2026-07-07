@@ -62,16 +62,22 @@ class ResidualVectorQuantizer:
             residual = residual - stage.decode(idx)
         return codes
 
-    def decode(self, codes: npt.NDArray[np.integer]) -> Array:
+    def decode(self, codes: npt.NDArray[np.integer], n_quantizers: int | None = None) -> Array:
         """Sum the code vectors from every stage present in ``codes``.
 
         ``codes`` may contain fewer rows than :attr:`n_quantizers`; only the
         stages that are present contribute, giving a coarser reconstruction.
+        Passing ``n_quantizers`` decodes only the first ``n_quantizers`` levels,
+        which is the knob used for on-the-fly bitrate reduction.
         """
         codes = np.asarray(codes, dtype=np.int64)
         n_levels = codes.shape[0]
         if n_levels > self.n_quantizers:
             raise ValueError("more code levels than quantizers")
+        if n_quantizers is not None:
+            if not 1 <= n_quantizers <= n_levels:
+                raise ValueError("n_quantizers must be in [1, len(codes)]")
+            n_levels = n_quantizers
         out = np.zeros((codes.shape[1], self.dim), dtype=np.float64)
         for i in range(n_levels):
             out += self.stages[i].decode(codes[i])
