@@ -1,6 +1,6 @@
 import numpy as np
 
-from rvqcodec.quant.metrics import code_histogram, codebook_perplexity, codebook_usage
+from rvqcodec.quant.usage import code_histogram, codebook_perplexity, codebook_usage
 
 
 def test_perplexity_is_maximal_for_uniform_codes() -> None:
