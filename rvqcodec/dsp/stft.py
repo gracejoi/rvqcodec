@@ -68,4 +68,3 @@ def istft(spec: Spectrogram, hop: int, length: int | None = None) -> Signal:
     if length is not None:
         signal = signal[:length]
     return signal
-
