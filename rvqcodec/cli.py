@@ -69,6 +69,12 @@ def _cmd_train(args: argparse.Namespace) -> int:
 
 
 def _cmd_encode(args: argparse.Namespace) -> int:
+    if not os.path.isfile(args.input):
+        print(f"input file not found: {args.input}")
+        return 1
+    if not os.path.isfile(args.codec):
+        print(f"codec file not found: {args.codec}")
+        return 1
     codec = Codec.load(args.codec)
     signal, _ = _load_mono(args.input)
     codes = codec.encode(signal)
