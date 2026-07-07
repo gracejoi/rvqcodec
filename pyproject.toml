@@ -12,6 +12,10 @@ license = { file = "LICENSE" }
 authors = [{ name = "Zhao Qin" }]
 dependencies = ["numpy>=1.22"]
 
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "pytest-cov>=4.0", "ruff>=0.5", "mypy>=1.8"]
+torch = ["torch>=2.0"]
+
 [project.urls]
 Homepage = "https://github.com/gracejoi/rvqcodec"
 
@@ -42,3 +46,7 @@ check_untyped_defs = true
 [[tool.mypy.overrides]]
 module = ["torch", "torch.*"]
 ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
